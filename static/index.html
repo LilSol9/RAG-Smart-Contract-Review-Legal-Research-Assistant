@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能合同审查与法律检索助手</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#f0f2f5;color:#333}
+.header{background:#1a3a5c;color:#fff;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:18px;font-weight:600}
+.header .dot{width:8px;height:8px;border-radius:50%;background:#4eff7e;display:inline-block;margin-right:8px}
+.tabs{display:flex;background:#fff;border-bottom:2px solid #e8e8e8;padding:0 16px}
+.tab{padding:14px 24px;cursor:pointer;font-size:15px;border-bottom:3px solid transparent;transition:.2s;user-select:none}
+.tab:hover{color:#1a3a5c;background:#f8f9fb}
+.tab.active{color:#1a3a5c;border-bottom-color:#c9a84c;font-weight:600}
+.page{display:none;padding:24px;max-width:1000px;margin:0 auto}
+.page.active{display:block}
+.card{background:#fff;border-radius:8px;padding:24px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.btn{padding:10px 24px;border:none;border-radius:6px;font-size:14px;cursor:pointer;font-family:inherit;transition:.2s}
+.btn-primary{background:#1a3a5c;color:#fff}.btn-primary:hover{background:#2c5f8a}
+.btn-accent{background:#c9a84c;color:#fff}.btn-accent:hover{background:#b8942f}
+.btn-outline{background:#fff;color:#1a3a5c;border:1px solid #1a3a5c}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input,textarea,select{border:1px solid #d9d9d9;border-radius:6px;padding:10px 14px;font-size:14px;font-family:inherit;width:100%}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#1a3a5c}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat{padding:20px;text-align:center;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.stat .num{font-size:28px;font-weight:700;color:#1a3a5c}
+.stat .label{font-size:13px;color:#999;margin-top:4px}
+.upload-zone{border:2px dashed #d9d9d9;border-radius:8px;padding:48px;text-align:center;cursor:pointer;transition:.3s}
+.upload-zone:hover{border-color:#c9a84c;background:#fdf8ee}
+.upload-zone .icon{font-size:48px;margin-bottom:12px}
+.chat-box{border:1px solid #e8e8e8;border-radius:8px;overflow:hidden}
+.chat-msgs{height:400px;overflow-y:auto;padding:16px;background:#fafbfc}
+.chat-row{display:flex;gap:10px;margin-bottom:14px}
+.chat-row.user{flex-direction:row-reverse}
+.chat-row .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.chat-row.assistant .avatar{background:#1a3a5c;color:#fff}
+.chat-row.user .avatar{background:#c9a84c;color:#fff}
+.chat-row .bubble{max-width:75%;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.chat-row.assistant .bubble{background:#fff;border:1px solid #e8e8e8}
+.chat-row.user .bubble{background:#1a3a5c;color:#fff}
+.chat-input{display:flex;gap:10px;padding:12px;border-top:1px solid #e8e8e8;background:#fff}
+.chat-input textarea{flex:1;resize:none;min-height:44px;max-height:100px}
+.risk-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600}
+.risk-low{background:#e8f5e9;color:#2e7d32}
+.risk-medium{background:#fff3e0;color:#e65100}
+.risk-high{background:#fce4ec;color:#c62828}
+.risk-critical{background:#ffebee;color:#b71c1c}
+.result-item{border-left:3px solid #e8e8e8;padding:10px 14px;margin:8px 0;background:#fafafa;border-radius:0 6px 6px 0}
+.result-item.critical{border-color:#e74c3c;background:#fef0ef}
+.result-item.high{border-color:#f39c12;background:#fef9ee}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid #e8e8e8;border-top-color:#1a3a5c;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.search-result{border-bottom:1px solid #f0f0f0;padding:12px 0}
+.search-result:last-child{border:none}
+.result-title{font-size:15px;font-weight:600;margin-bottom:4px}
+.result-text{font-size:13px;color:#666;line-height:1.6}
+.result-meta{font-size:12px;color:#c9a84c;margin-top:4px}
+@media(max-width:768px){.stats{grid-template-columns:repeat(2,1fr)}.tabs{overflow-x:auto}.chat-row .bubble{max-width:90%}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⚖️ 智能合同审查与法律检索助手</h1>
+  <span style="font-size:13px"><span class="dot"></span>系统运行中</span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="dashboard">📊 工作台</div>
+  <div class="tab" data-tab="review">📋 合同审查</div>
+  <div class="tab" data-tab="qa">💬 法律问答</div>
+  <div class="tab" data-tab="search">🔍 知识检索</div>
+</div>
+
+<!-- 工作台 -->
+<div class="page active" id="tab-dashboard">
+  <div class="stats">
+    <div class="stat"><div class="num" id="s-articles">--</div><div class="label">法律条文</div></div>
+    <div class="stat"><div class="num" id="s-chunks">--</div><div class="label">知识切片</div></div>
+    <div class="stat"><div class="num">17</div><div class="label">风险规则</div></div>
+    <div class="stat"><div class="num">5</div><div class="label">意图分类</div></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:12px">🚀 快速开始</h3>
+    <p style="color:#666;line-height:1.8">
+      点击上方 <b>合同审查</b> 上传合同文件，系统自动识别法律风险并给出修改建议。<br>
+      点击 <b>法律问答</b> 输入您的法律问题，获取带法条依据的专业回答。<br>
+      点击 <b>知识检索</b> 直接搜索法律法规数据库。
+    </p>
+  </div>
+</div>
+
+<!-- 合同审查 -->
+<div class="page" id="tab-review">
+  <div class="card">
+    <div class="upload-zone" id="dropZone">
+      <div class="icon">📁</div>
+      <div style="font-size:15px">点击或拖拽上传合同文件</div>
+      <div style="font-size:13px;color:#999;margin-top:8px">支持 PDF、Word、图片、文本文件</div>
+      <input type="file" id="fileInput" accept=".pdf,.docx,.doc,.txt,.jpg,.jpeg,.png" style="display:none">
+    </div>
+    <div id="fileBar" style="display:none;margin-top:12px;padding:10px;background:#f0f7ff;border-radius:6px">
+      <span id="fileName"></span>
+      <button class="btn btn-primary" onclick="doReview()" id="btnReview" style="margin-left:12px">开始审查</button>
+    </div>
+    <div id="reviewOutput" style="margin-top:16px"></div>
+  </div>
+</div>
+
+<!-- 法律问答 -->
+<div class="page" id="tab-qa">
+  <div class="card" style="padding:0">
+    <div class="chat-box">
+      <div class="chat-msgs" id="chatMsgs">
+        <div class="chat-row assistant">
+          <div class="avatar">⚖️</div>
+          <div class="bubble">您好！我是智能法律助手，请输入您的法律问题。</div>
+        </div>
+      </div>
+      <div class="chat-input">
+        <textarea id="qaInput" placeholder="输入法律问题，例如：违约金过高如何认定？" rows="1"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();doAsk()}"></textarea>
+        <button class="btn btn-primary" onclick="doAsk()" id="btnAsk">发送</button>
+        <button class="btn btn-outline" onclick="stopAsk()" id="btnStop" style="display:none">停止</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 知识检索 -->
+<div class="page" id="tab-search">
+  <div class="card">
+    <div style="display:flex;gap:10px;margin-bottom:16px">
+      <input type="text" id="searchInput" placeholder="搜索法律条文..." onkeydown="if(event.key==='Enter')doSearch()">
+      <select id="searchCat" style="width:160px">
+        <option value="">全部分类</option>
+        <option value="law">法律</option>
+        <option value="regulation">行政法规</option>
+        <option value="judicial_interpretation">司法解释</option>
+        <option value="template">合同模板</option>
+        <option value="qa">常见问答</option>
+      </select>
+      <button class="btn btn-primary" onclick="doSearch()" style="width:100px">搜索</button>
+    </div>
+    <div id="searchOutput"></div>
+  </div>
+</div>
+
+<script>
+// ========== 标签切换 ==========
+document.querySelectorAll('.tab').forEach(function(tab){
+  tab.onclick = function(){
+    var name = this.dataset.tab;
+    document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+    this.classList.add('active');
+    document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+    document.getElementById('tab-'+name).classList.add('active');
+    if(name === 'dashboard') loadStats();
+  };
+});
+
+// ========== 工作台 ==========
+function loadStats(){
+  fetch('/api/v1/knowledge/stats').then(function(r){ return r.json(); }).then(function(d){
+    document.getElementById('s-articles').textContent = d.total_articles || 0;
+    document.getElementById('s-chunks').textContent = d.total_chunks || 0;
+  }).catch(function(){});
+}
+loadStats();
+
+// ========== 合同审查 ==========
+var selFile = null;
+document.getElementById('dropZone').onclick = function(){ document.getElementById('fileInput').click(); };
+document.getElementById('fileInput').onchange = function(e){ selFile = e.target.files[0]; if(selFile) showFile(selFile); };
+document.getElementById('dropZone').ondragover = function(e){ e.preventDefault(); this.style.borderColor='#c9a84c'; };
+document.getElementById('dropZone').ondragleave = function(e){ this.style.borderColor='#d9d9d9'; };
+document.getElementById('dropZone').ondrop = function(e){
+  e.preventDefault(); this.style.borderColor='#d9d9d9';
+  selFile = e.dataTransfer.files[0]; if(selFile) showFile(selFile);
+};
+
+function showFile(f){
+  document.getElementById('fileBar').style.display = 'block';
+  document.getElementById('fileName').textContent = '已选择: '+f.name+' ('+(f.size/1024).toFixed(1)+' KB)';
+}
+
+function doReview(){
+  if(!selFile){ alert('请先选择合同文件'); return; }
+  var btn = document.getElementById('btnReview');
+  btn.disabled = true; btn.textContent = '审查中...';
+  var out = document.getElementById('reviewOutput');
+  out.innerHTML = '<div style="text-align:center;padding:24px"><span class="spinner"></span> 正在审查...</div>';
+
+  var fd = new FormData(); fd.append('file', selFile);
+  fetch('/api/v1/contract/review', {method:'POST', body:fd}).then(function(r){ return r.json(); }).then(function(d){
+    if(d.task_id && d.status !== 'completed'){
+      out.innerHTML = '<div style="text-align:center;padding:24px"><span class="spinner"></span> 后台审查中...<br><small>任务ID: '+d.task_id+'</small></div>';
+      pollReview(d.task_id);
+    } else {
+      showReview(d);
+    }
+    btn.disabled = false; btn.textContent = '开始审查';
+  }).catch(function(e){
+    out.innerHTML = '<div style="color:red;text-align:center;padding:24px">审查失败: '+e.message+'</div>';
+    btn.disabled = false; btn.textContent = '重新审查';
+  });
+}
+
+function pollReview(taskId){
+  var timer = setInterval(function(){
+    fetch('/api/v1/contract/review/'+taskId).then(function(r){ return r.json(); }).then(function(d){
+      if(d.status === 'completed'){
+        clearInterval(timer);
+        showReview(d);
+        document.getElementById('btnReview').disabled = false;
+        document.getElementById('btnReview').textContent = '开始审查';
+      } else if(d.status === 'failed'){
+        clearInterval(timer);
+        document.getElementById('reviewOutput').innerHTML = '<div style="color:red;text-align:center;padding:24px">审查失败: '+(d.error||'未知错误')+'</div>';
+        document.getElementById('btnReview').disabled = false;
+        document.getElementById('btnReview').textContent = '重新审查';
+      }
+    }).catch(function(){});
+  }, 2000);
+}
+
+function showReview(d){
+  var score = d.overall_risk_score || 0;
+  var lvl = score>=75 ? 'critical' : score>=50 ? 'high' : score>=25 ? 'medium' : 'low';
+  var lvlText = score>=75 ? '高风险' : score>=50 ? '中等风险' : score>=25 ? '较低风险' : '低风险';
+  var html = '<h3>审查结果</h3>';
+  html += '<div style="margin:14px 0"><span style="font-size:28px;font-weight:700">'+score.toFixed(1)+'</span><span style="color:#999"> / 100</span> <span class="risk-badge risk-'+lvl+'">'+lvlText+'</span></div>';
+  if(d.risk_summary) html += '<p style="color:#666;line-height:1.8;white-space:pre-wrap">'+d.risk_summary+'</p>';
+  if(d.findings && d.findings.length > 0){
+    html += '<h4 style="margin-top:16px">风险发现 ('+d.findings.length+'条)</h4>';
+    d.findings.forEach(function(f){
+      var cls = f.risk_level === 'critical' ? 'critical' : f.risk_level === 'high' ? 'high' : '';
+      html += '<div class="result-item '+cls+'">';
+      html += '<strong>'+f.risk_category+'</strong> <span class="risk-badge risk-'+f.risk_level+'">'+f.risk_level+'</span>';
+      if(f.hit_reason) html += '<p style="font-size:13px;color:#666;margin-top:4px">命中: '+f.hit_reason+'</p>';
+      if(f.suggestion) html += '<p style="font-size:13px;color:#666">建议: '+f.suggestion+'</p>';
+      if(f.reference_laws && f.reference_laws.length){
+        html += '<p style="font-size:12px;color:#999">法条: '+f.reference_laws.map(function(r){return (typeof r==="string"?r:(r.law||'')+' '+(r.article||''))}).join(', ')+'</p>';
+      }
+      html += '</div>';
+    });
+  } else {
+    html += '<p style="color:#999;margin-top:12px">未发现显著风险点。</p>';
+  }
+  document.getElementById('reviewOutput').innerHTML = html;
+}
+
+// ========== 法律问答 ==========
+var abortCtrl = null;
+function doAsk(){
+  var input = document.getElementById('qaInput');
+  var q = input.value.trim(); if(!q) return;
+  var msgs = document.getElementById('chatMsgs');
+  msgs.innerHTML += '<div class="chat-row user"><div class="avatar">👤</div><div class="bubble">'+esc(q)+'</div></div>';
+  var mid = 'm'+Date.now();
+  msgs.innerHTML += '<div class="chat-row assistant" id="'+mid+'"><div class="avatar">⚖️</div><div class="bubble"><span class="spinner"></span> 思考中...</div></div>';
+  msgs.scrollTop = msgs.scrollHeight;
+  input.value = '';
+  document.getElementById('btnAsk').style.display = 'none';
+  document.getElementById('btnStop').style.display = 'inline-flex';
+
+  abortCtrl = new AbortController();
+  fetch('/api/v1/qa/stream', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({question:q, top_k:5}),
+    signal: abortCtrl.signal
+  }).then(function(resp){
+    var reader = resp.body.getReader();
+    var decoder = new TextDecoder();
+    var buf = '', answer = '';
+    function read(){
+      reader.read().then(function(r){
+        if(r.done){
+          if(!answer){
+            var b = document.querySelector('#'+mid+' .bubble');
+            if(b && b.textContent.indexOf('思考中')>=0) b.innerHTML = '未收到回答,请重试。';
+          }
+          document.getElementById('btnAsk').style.display = 'inline-flex';
+          document.getElementById('btnStop').style.display = 'none';
+          return;
+        }
+        buf += decoder.decode(r.value, {stream:true});
+        var lines = buf.split('\n'); buf = lines.pop() || '';
+        lines.forEach(function(line){
+          if(line.startsWith('data: ')){
+            var d = line.slice(6);
+            if(d === '[DONE]') return;
+            if(d.startsWith('[错误]')){ answer += d; return; }
+            answer += d;
+            var b = document.querySelector('#'+mid+' .bubble');
+            if(b) b.innerHTML = answer.replace(/\n/g,'<br>');
+            msgs.scrollTop = msgs.scrollHeight;
+          }
+        });
+        read();
+      }).catch(function(){});
+    }
+    read();
+  }).catch(function(e){
+    if(e.name !== 'AbortError'){
+      var b = document.querySelector('#'+mid+' .bubble');
+      if(b) b.innerHTML = '请求失败: '+esc(e.message);
+    }
+    document.getElementById('btnAsk').style.display = 'inline-flex';
+    document.getElementById('btnStop').style.display = 'none';
+  });
+}
+
+function stopAsk(){
+  if(abortCtrl){ abortCtrl.abort(); abortCtrl = null; }
+  document.getElementById('btnAsk').style.display = 'inline-flex';
+  document.getElementById('btnStop').style.display = 'none';
+}
+
+// ========== 知识检索 ==========
+function doSearch(){
+  var q = document.getElementById('searchInput').value.trim();
+  if(!q){ alert('请输入搜索内容'); return; }
+  var cat = document.getElementById('searchCat').value;
+  var out = document.getElementById('searchOutput');
+  out.innerHTML = '<div style="text-align:center;padding:24px"><span class="spinner"></span> 搜索中...</div>';
+
+  fetch('/api/v1/knowledge/search', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({query:q, category:cat||null, top_k:10})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if(!d.results || d.results.length===0){
+      out.innerHTML = '<div style="text-align:center;padding:24px;color:#999">未找到相关结果</div>';
+      return;
+    }
+    var html = '<div style="font-size:13px;color:#999;margin-bottom:12px">共 '+d.total_count+' 条结果 ('+d.search_time_ms+'ms)</div>';
+    d.results.forEach(function(r){
+      html += '<div class="search-result">';
+      html += '<div class="result-title">'+esc(r.title||'无标题')+'</div>';
+      html += '<div class="result-text">'+esc((r.chunk_text||'').substring(0,200))+'</div>';
+      html += '<div class="result-meta">'+esc(r.category||'')+' | 相关度: '+(r.score||0).toFixed(3)+'</div>';
+      html += '</div>';
+    });
+    out.innerHTML = html;
+  }).catch(function(e){
+    out.innerHTML = '<div style="color:red;text-align:center;padding:24px">搜索失败: '+e.message+'</div>';
+  });
+}
+
+function esc(s){ if(!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+
+</body>
+</html>
